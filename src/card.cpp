@@ -1,59 +1,65 @@
 #include <algorithm>
+#include <stdexcept>
 
 #include <card.h>
 
 
-Card::Card(const std::vector<std::vector<uint8_t>>& grid) {
-	h = grid.size();
-	w = grid[0].size();
-	marked.assign(static_cast<std::size_t>(h) * w, 0);
-	for (std::size_t i = 0; i < h; ++i)
-		for (std::size_t j = 0; j < w; ++j) {
-			const uint8_t n = grid[i][j];
-			posRow[n] = i;
-			posColumn[n] = j;
-			exists.set(n);
-		}
+Card::Card(uint8_t size): size(size) {
+	if (size == 0 || size > maxSide) {
+		throw std::invalid_argument("Card size must be between 1 and 15");
+	}
+	reset();
+}
+
+void Card::reset() {
+	pos.fill(invalidIndex);
+	marked.fill(0);
+	rowCount.fill(0);
+	columnCount.fill(0);
+	diagonalCount.fill(0);
+	type = 0;
+}
+
+void Card::setNumber(std::size_t index, uint8_t number) {
+	if (index >= static_cast<std::size_t>(size) * size) {
+		throw std::out_of_range("Card cell index is out of range");
+	}
+	pos[number] = static_cast<uint8_t>(index);
+}
+
+void Card::markIndex(uint8_t index) {
+	if (marked[index]) return;
+	marked[index] = 1;
+
+	const uint8_t rowIndex = index / size;
+	const uint8_t columnIndex = index % size;
+
+	if (++rowCount[rowIndex] == size) {
+		type |= Type::row;
+	}
+	if (++columnCount[columnIndex] == size) {
+		type |= Type::column;
+	}
+	if (rowIndex == columnIndex && ++diagonalCount[0] == size) {
+		type |= Type::diagonal;
+	}
+	if (rowIndex + columnIndex == size - 1 && ++diagonalCount[1] == size) {
+		type |= Type::diagonal;
+	}
 }
 
 bool Card::mark(uint8_t n) {
-	if (!exists.test(n)) return false;
-	const std::size_t index = static_cast<std::size_t>(posRow[n]) * w + posColumn[n];
-	marked[index] = 1;
+	const uint8_t index = pos[n];
+	if (index == invalidIndex) return false;
+	markIndex(index);
 	return true;
 }
 
 void Card::markPos(int x, int y) {
-	marked[static_cast<std::size_t>(x) * w + y] = 1;
+	if (x < 0 || y < 0 || x >= size || y >= size) return;
+	markIndex(static_cast<uint8_t>(x * size + y));
 }
 
-bool Card::isBingo() {
-	// 行
-	for (std::size_t i = 0; i < h; ++i) {
-		const auto begin = marked.begin() + i * w;
-		const auto end = begin + w;
-		if (std::all_of(begin, end, [](uint8_t b){return b != 0;})) {
-			type |= Type::row;
-		}
-	}
-	// 列
-	for (std::size_t j = 0; j < w; ++j) {
-		bool ok = true;
-		for (std::size_t i = 0; i < h; ++i)
-			if (!marked[i * w + j]) ok = false;
-		if (ok) {
-			type |= Type::column;
-		}
-	}
-	// 斜め
-	bool diag1 = true, diag2 = true;
-	for (std::size_t i = 0; i < h; ++i) {
-		if (!marked[i * w + i]) diag1 = false;
-		if (!marked[i * w + (w - 1 - i)]) diag2 = false;
-	}
-	if (diag1 || diag2) {
-		type |= Type::diagonal;
-	}
-
+bool Card::isBingo() const {
 	return type != 0;
 }

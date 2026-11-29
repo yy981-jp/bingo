@@ -1,21 +1,26 @@
+#pragma once
+#include <atomic>
 #include <chrono>
-#include <vector>
-#include <mutex>
-#include <thread>
-#include <stop_token>
+#include <cstddef>
+#include <cstdint>
 #include <filesystem>
-namespace fs = std::filesystem;
-
-#include <y9inc/random.h>
+#include <latch>
+#include <stop_token>
+#include <thread>
+#include <utility>
+#include <vector>
 
 #include <card.h>
 
+namespace fs = std::filesystem;
+
 
 struct Param {
-	int size, maxNum;
-	int threadNum, loopNum;
-	std::pair<int,int> markPos;
+	int size = 3, maxNum = 75;
+	int threadNum = 1, loopNum = 100000;
+	std::pair<int, int> markPos{-1, -1};
 	fs::path saveFile;
+	uint64_t seed = 0;
 };
 
 // ビンゴカード結果
@@ -27,7 +32,6 @@ struct Stat {
 		column += other.column;
 		diagonal += other.diagonal;
 		count += other.count;
-
 		return *this;
 	}
 };
@@ -35,64 +39,20 @@ struct Stat {
 struct Result {
 	Param param;
 	Stat stat;
-	
 	size_t durationMs;
 };
 
 
 class Computer {
 	Param param;
-	size_t threadNum;
 	std::vector<std::jthread> threads;
-	std::mutex mtx;
 	std::atomic<size_t> completed = 0;
-	Stat mergedStats;
 
-	void runner(std::stop_token st, size_t threadId, size_t loopNum);
+	void runner(std::stop_token st, std::latch& startGate, size_t threadId, size_t loopNum, Stat& stat);
 
 	using Clock = std::chrono::steady_clock;
-    using TimePoint = Clock::time_point;
-
-	TimePoint startTime, endTime;
-
 
 public:
-	Computer(Param param): param(param) {
-		threadNum = param.threadNum - 1;
-		threads.reserve(threadNum + 1);
-	}
-
-	Result run() {
-		// start
-		int surplus = param.loopNum % threadNum;
-		int npt = param.loopNum / threadNum;
-
-		for (size_t i = 0; i < threadNum; ++i)
-			threads.emplace_back(&Computer::runner, this, i, npt);
-		threads.emplace_back(&Computer::runner, this, param.threadNum, surplus);
-
-		startTime = Clock::now();
-
-
-		// wait
-		size_t current = 0;
-		while (current < threads.size()) {
-			completed.wait(current, std::memory_order_relaxed);
-			current = completed.load(std::memory_order_relaxed);
-		}
-
-
-		// end
-		Clock::duration duration = Clock::now() - startTime;
-		for (auto& th: threads) {
-			th.join();
-		}
-		
-		Result res;
-		res.param = param;
-		res.stat = mergedStats;
-		res.durationMs = std::chrono::duration_cast<std::chrono::milliseconds>(duration).count();
-
-		return res;
-	}
+	explicit Computer(Param param): param(std::move(param)) {}
+	Result run();
 };

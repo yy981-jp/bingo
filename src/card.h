@@ -1,28 +1,36 @@
 #pragma once
 #include <array>
-#include <bitset>
+#include <cstddef>
 #include <cstdint>
-#include <vector>
 
 
 
 struct Card {
-	std::array<uint8_t, 256> posRow{};
-	std::array<uint8_t, 256> posColumn{};
-	std::bitset<256> exists;
-	std::vector<uint8_t> marked; // マーク済み状態
-	uint8_t h, w;
+	static constexpr uint8_t invalidIndex = 0xFF;
+	static constexpr std::size_t maxCells = 255;
+	static constexpr std::size_t maxSide = 15;
 
+	std::array<uint8_t, 256> pos{}; // 数字→一次元位置。0xFFは未登録
+	std::array<uint8_t, maxCells> marked{}; // マーク済み状態
+	std::array<uint8_t, maxSide> rowCount{};
+	std::array<uint8_t, maxSide> columnCount{};
+	std::array<uint8_t, 2> diagonalCount{};
+	uint8_t size;
 	uint8_t type = 0;
-	
+
 	enum Type: uint8_t {
 		row			= 1 << 0,
 		column		= 1 << 1,
 		diagonal	= 1 << 2,
 	};
 
-	Card(const std::vector<std::vector<uint8_t>>& grid);
+	explicit Card(uint8_t size);
+	void reset();
+	void setNumber(std::size_t index, uint8_t number);
 	bool mark(uint8_t n);
 	void markPos(int x, int y);
-	bool isBingo();
+	bool isBingo() const;
+
+private:
+	void markIndex(uint8_t index);
 };
