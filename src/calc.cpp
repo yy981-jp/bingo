@@ -2,11 +2,12 @@
 #include <bitset>
 #include <functional>
 #include <random>
+#include <stdexcept>
 
 #include <calc.h>
 
 
-void Computer::runner(std::stop_token st, std::latch& startGate, size_t threadId, size_t loopNum, Stat& stat) {
+void Computer::runner(std::stop_token st, std::latch& startGate, size_t threadId, size_t loopNum, Stat& outputStat) {
 	std::seed_seq seedSeq{
 		static_cast<uint32_t>(param.seed),
 		static_cast<uint32_t>(param.seed >> 32),
@@ -17,6 +18,7 @@ void Computer::runner(std::stop_token st, std::latch& startGate, size_t threadId
 	std::uniform_int_distribution<int> numberDist(1, param.maxNum);
 
 	Card card(static_cast<uint8_t>(param.size));
+	Stat stat;
 	std::bitset<256> usedNumbers;
 	const std::size_t cellCount = static_cast<std::size_t>(param.size) * param.size;
 
@@ -59,11 +61,17 @@ void Computer::runner(std::stop_token st, std::latch& startGate, size_t threadId
 		if (card.type & Card::Type::diagonal) stat.diagonal++;
 	}
 
+	// ホットループ中はローカルに集計し、終了時に一度だけ共有領域へ格納する。
+	outputStat = stat;
 	completed.fetch_add(1, std::memory_order_relaxed);
 	completed.notify_one();
 }
 
 Result Computer::run() {
+	if (param.threadNum < 1 || param.loopNum < 1) {
+		throw std::invalid_argument("ThreadNum and LoopNum must be at least 1");
+	}
+
 	const std::size_t workerCount = std::min(
 		static_cast<std::size_t>(param.threadNum),
 		static_cast<std::size_t>(param.loopNum)
@@ -78,11 +86,20 @@ Result Computer::run() {
 	std::vector<Stat> workerStats(workerCount);
 	std::latch startGate(1);
 
-	for (std::size_t i = 0; i < workerCount; ++i) {
-		const std::size_t assignedLoopNum = baseLoopNum + (i < remainder);
-		threads.emplace_back([this, &startGate, i, assignedLoopNum, &stat = workerStats[i]](std::stop_token st) {
-			runner(st, startGate, i, assignedLoopNum, stat);
-		});
+	try {
+		for (std::size_t i = 0; i < workerCount; ++i) {
+			const std::size_t assignedLoopNum = baseLoopNum + (i < remainder);
+			threads.emplace_back([this, &startGate, i, assignedLoopNum, &stat = workerStats[i]](std::stop_token st) {
+				runner(st, startGate, i, assignedLoopNum, stat);
+			});
+		}
+	} catch (...) {
+		startGate.count_down();
+		for (auto& thread : threads) thread.request_stop();
+		for (auto& thread : threads) {
+			if (thread.joinable()) thread.join();
+		}
+		throw;
 	}
 
 	const auto startTime = Clock::now();
