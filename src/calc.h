@@ -48,7 +48,7 @@ class Computer {
 	std::vector<std::jthread> threads;
 	std::atomic<size_t> completed = 0;
 
-	void runner(std::stop_token st, std::latch& startGate, size_t threadId, size_t loopNum, Stat& outputStat);
+	void runner(std::stop_token st, std::latch& readyGate, std::latch& startGate, size_t threadId, size_t loopNum, Stat& outputStat);
 
 	using Clock = std::chrono::steady_clock;
 

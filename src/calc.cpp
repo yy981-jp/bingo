@@ -7,7 +7,7 @@
 #include <calc.h>
 
 
-void Computer::runner(std::stop_token st, std::latch& startGate, size_t threadId, size_t loopNum, Stat& outputStat) {
+void Computer::runner(std::stop_token st, std::latch& readyGate, std::latch& startGate, size_t threadId, size_t loopNum, Stat& outputStat) {
 	std::seed_seq seedSeq{
 		static_cast<uint32_t>(param.seed),
 		static_cast<uint32_t>(param.seed >> 32),
@@ -22,7 +22,8 @@ void Computer::runner(std::stop_token st, std::latch& startGate, size_t threadId
 	std::bitset<256> usedNumbers;
 	const std::size_t cellCount = static_cast<std::size_t>(param.size) * param.size;
 
-	// 全ワーカーの準備が終わるまで待機。計測開始後に一斉に計算を始める。
+	// 準備完了を通知し、全ワーカーが揃うまで待機する。
+	readyGate.count_down();
 	startGate.wait();
 
 	for (size_t trial = 0; trial < loopNum && !st.stop_requested(); ++trial) {
@@ -84,24 +85,29 @@ Result Computer::run() {
 	completed.store(0, std::memory_order_relaxed);
 
 	std::vector<Stat> workerStats(workerCount);
+	std::latch readyGate(workerCount);
 	std::latch startGate(1);
 
 	try {
 		for (std::size_t i = 0; i < workerCount; ++i) {
 			const std::size_t assignedLoopNum = baseLoopNum + (i < remainder);
-			threads.emplace_back([this, &startGate, i, assignedLoopNum, &stat = workerStats[i]](std::stop_token st) {
-				runner(st, startGate, i, assignedLoopNum, stat);
+			threads.emplace_back([this, &readyGate, &startGate, i, assignedLoopNum, &stat = workerStats[i]](std::stop_token st) {
+				runner(st, readyGate, startGate, i, assignedLoopNum, stat);
 			});
 		}
 	} catch (...) {
-		startGate.count_down();
 		for (auto& thread : threads) thread.request_stop();
+		const auto missingWorkers = workerCount - threads.size();
+		readyGate.count_down(static_cast<std::ptrdiff_t>(missingWorkers));
+		readyGate.wait();
+		startGate.count_down();
 		for (auto& thread : threads) {
 			if (thread.joinable()) thread.join();
 		}
 		throw;
 	}
 
+	readyGate.wait();
 	const auto startTime = Clock::now();
 	startGate.count_down();
 
