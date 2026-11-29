@@ -52,7 +52,7 @@ int main(int argc, char *argv[]) {
 	Result res = core.run();
 
 	std::cout << std::format(
-		"seed: {}\nthreads: {}\n{}秒\n\t横: {}\n\t縦: {}\n\t斜: {}\n平均試行回数: {}",
+		"seed: {}\nthreads: {}\n{}秒\n\t横: {}\n\t縦: {}\n\t斜: {}\n平均試行回数: {}\n",
 		res.param.seed,
 		res.param.threadNum,
 		static_cast<double>(res.durationMs) / 1000,
