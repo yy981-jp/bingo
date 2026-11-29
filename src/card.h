@@ -1,13 +1,16 @@
 #pragma once
+#include <array>
+#include <bitset>
 #include <cstdint>
-#include <unordered_map>
 #include <vector>
 
 
 
 struct Card {
-	std::unordered_map<uint8_t, std::pair<int, int>> pos; // 数字→位置
-	std::vector<std::vector<bool>> marked; // マーク済み状態
+	std::array<uint8_t, 256> posRow{};
+	std::array<uint8_t, 256> posColumn{};
+	std::bitset<256> exists;
+	std::vector<uint8_t> marked; // マーク済み状態
 	uint8_t h, w;
 
 	uint8_t type = 0;

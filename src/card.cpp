@@ -6,48 +6,54 @@
 Card::Card(const std::vector<std::vector<uint8_t>>& grid) {
 	h = grid.size();
 	w = grid[0].size();
-	marked.assign(h, std::vector<bool>(w, false));
-	for (int i = 0; i < h; ++i)
-		for (int j = 0; j < w; ++j)
-			pos[grid[i][j]] = {i, j};
+	marked.assign(static_cast<std::size_t>(h) * w, 0);
+	for (std::size_t i = 0; i < h; ++i)
+		for (std::size_t j = 0; j < w; ++j) {
+			const uint8_t n = grid[i][j];
+			posRow[n] = i;
+			posColumn[n] = j;
+			exists.set(n);
+		}
 }
 
 bool Card::mark(uint8_t n) {
-	auto it = pos.find(n);
-	if (it == pos.end()) return false;
-	auto [i, j] = it->second;
-	marked[i][j] = true;
+	if (!exists.test(n)) return false;
+	const std::size_t index = static_cast<std::size_t>(posRow[n]) * w + posColumn[n];
+	marked[index] = 1;
 	return true;
 }
 
 void Card::markPos(int x, int y) {
-	marked[x][y] = true;
+	marked[static_cast<std::size_t>(x) * w + y] = 1;
 }
 
 bool Card::isBingo() {
 	// 行
-	for (int i = 0; i < h; ++i)
-		if (std::all_of(marked[i].begin(), marked[i].end(), [](bool b){return b;})) {
+	for (std::size_t i = 0; i < h; ++i) {
+		const auto begin = marked.begin() + i * w;
+		const auto end = begin + w;
+		if (std::all_of(begin, end, [](uint8_t b){return b != 0;})) {
 			type |= Type::row;
 		}
+	}
 	// 列
-	for (int j = 0; j < w; ++j) {
+	for (std::size_t j = 0; j < w; ++j) {
 		bool ok = true;
-		for (int i = 0; i < h; ++i)
-			if (!marked[i][j]) ok = false;
+		for (std::size_t i = 0; i < h; ++i)
+			if (!marked[i * w + j]) ok = false;
 		if (ok) {
 			type |= Type::column;
 		}
 	}
 	// 斜め
 	bool diag1 = true, diag2 = true;
-	for (int i = 0; i < h; ++i) {
-		if (!marked[i][i]) diag1 = false;
-		if (!marked[i][w - 1 - i]) diag2 = false;
+	for (std::size_t i = 0; i < h; ++i) {
+		if (!marked[i * w + i]) diag1 = false;
+		if (!marked[i * w + (w - 1 - i)]) diag2 = false;
 	}
 	if (diag1 || diag2) {
 		type |= Type::diagonal;
 	}
 
-	return type;
+	return type != 0;
 }
