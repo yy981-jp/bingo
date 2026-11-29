@@ -30,21 +30,16 @@ int main(int argc, char *argv[]) {
 
 	CLI11_PARSE(app, argc, argv)
 
-	if (param.size < 1 || param.size > 15) {
+	if (param.size < 1 || param.size > 15)
 		throw std::runtime_error("Size must be between 1 and 15");
-	}
-	if (param.maxNum < 1 || param.maxNum > 255) {
+	if (param.maxNum < 1 || param.maxNum > 255)
 		throw std::runtime_error("MaxNum must be between 1 and 255");
-	}
-	if (param.size * param.size > param.maxNum) {
+	if (param.size * param.size > param.maxNum)
 		throw std::runtime_error("Size^2 > MaxNum");
-	}
-	if (param.threadNum < 1) {
+	if (param.threadNum < 1)
 		throw std::runtime_error("ThreadNum must be at least 1");
-	}
-	if (param.loopNum < 1) {
+	if (param.loopNum < 1)
 		throw std::runtime_error("LoopNum must be at least 1");
-	}
 
 	const auto [markX, markY] = param.markPos;
 	const bool noMark = markX == -1 && markY == -1;
