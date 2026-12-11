@@ -19,7 +19,7 @@ struct Param {
 	int size = 3, maxNum = 75;
 	int threadNum = 1, loopNum = 100000;
 	std::pair<int, int> markPos{-1, -1};
-	fs::path saveFile;
+	// fs::path saveFile;
 	uint64_t seed = 0;
 };
 
