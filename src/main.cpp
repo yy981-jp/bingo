@@ -9,7 +9,6 @@
 
 #include <calc.h>
 
-
 int main(int argc, char *argv[]) {
 	CLI::App app;
 	Param param;
@@ -20,13 +19,13 @@ int main(int argc, char *argv[]) {
 	std::random_device rd;
 	param.seed = (static_cast<uint64_t>(rd()) << 32) | static_cast<uint64_t>(rd());
 
-	app.add_option("-s", param.size)->default_val(3);
+	app.add_option("-s", param.size)->default_val(5);
 	app.add_option("-n", param.maxNum)->default_val(75);
 	app.add_option("-t", param.threadNum)->default_val(param.threadNum);
 	app.add_option("-l", param.loopNum)->default_val(100000);
-	app.add_option("--mark", param.markPos)->default_val(std::array{-1, -1});
+	app.add_option("--mark", param.markPos)->default_val(std::pair{-1, -1});
 	app.add_option("--seed", param.seed)->default_val(param.seed);
-	app.add_option("-o", param.saveFile);
+	// app.add_option("-o", param.saveFile);
 
 	CLI11_PARSE(app, argc, argv)
 
@@ -51,8 +50,8 @@ int main(int argc, char *argv[]) {
 	Computer core(param);
 	Result res = core.run();
 
-	std::cout << std::format(
-		"seed: {}\nthreads: {}\n{}秒\n\t横: {}\n\t縦: {}\n\t斜: {}\n平均試行回数: {}",
+	std::cerr << std::format(
+		"seed: {}\nthreads: {}\n{}秒\n\t横: {}\n\t縦: {}\n\t斜: {}\n平均試行回数: {}\n",
 		res.param.seed,
 		res.param.threadNum,
 		static_cast<double>(res.durationMs) / 1000,
@@ -60,5 +59,22 @@ int main(int argc, char *argv[]) {
 		res.stat.column,
 		res.stat.diagonal,
 		static_cast<double>(res.stat.count) / res.param.loopNum
+	);
+
+	// seed, size, maxNum, loopNum, markPos.x, markPos.y,   durationMs, 合計試行回数, bg-row, bg-col, bg-dia
+	std::cout << std::format(
+		"{},{},{},{},{},{},{},{},{},{}\n",
+		res.param.seed,
+		res.param.size,
+		res.param.maxNum,
+		res.param.loopNum,
+		res.param.markPos.first,
+		res.param.markPos.second,
+		
+		res.durationMs,
+		res.stat.count,
+		res.stat.row,
+		res.stat.column,
+		res.stat.diagonal
 	);
 }
